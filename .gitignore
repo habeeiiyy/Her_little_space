@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment variables (contains personal email addresses and EmailJS keys)
+.env
+.env.local
+.env.*.local
+
+# Editor and OS files
+.DS_Store
+*.local
+coverage/

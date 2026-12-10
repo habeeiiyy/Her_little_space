@@ -1,0 +1,18 @@
+Her Little Space includes 13 English-adapted mini games ported and translated
+from hajunho/zeli-web-games (https://github.com/hajunho/zeli-web-games),
+licensed under the Apache License, Version 2.0.
+
+Original source components adapted into TypeScript and English:
+- src/games/cards/MemoryMatch.jsx -> src/games/MemoryMatchGame.tsx
+- src/games/cards/ConnectFour.jsx -> src/games/ConnectFourGame.tsx
+- src/games/cards/MiniGomoku.jsx -> src/games/MiniGomokuGame.tsx
+- src/games/puzzle/Game2048.jsx -> src/games/Game2048.tsx
+- src/games/creative/GradientSort.jsx -> src/games/GradientSortGame.tsx
+- src/games/puzzle/ColorSort.jsx -> src/games/ColorSortGame.tsx
+- src/games/puzzle/LightsOut.jsx -> src/games/LightsOutGame.tsx
+- src/games/puzzle/SlidePuzzle.jsx -> src/games/SlidePuzzleGame.tsx
+- src/games/brain/SimonSays.jsx -> src/games/SimonSaysGame.tsx
+- src/games/creative/SymmetryDraw.jsx -> src/games/SymmetryDrawGame.tsx
+- src/games/creative/ColorMixer.jsx -> src/games/ColorMixerGame.tsx
+- src/games/reflex/BubblePop.jsx -> src/games/BubblePopGame.tsx
+- src/games/arcade/Snake.jsx -> src/games/SnakeGame.tsx
