@@ -8,6 +8,7 @@ import App from '../App';
 vi.mock('@emailjs/browser', () => ({
   default: {
     send: vi.fn(),
+    sendForm: vi.fn(),
   },
 }));
 
@@ -51,6 +52,8 @@ describe('Her Little Space — full requirement scenarios', () => {
     expect(
       screen.getByText('Who is entering our little space?'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Personal gate note/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/static website/i)).not.toBeInTheDocument();
 
     await loginAs(user, "I'm Nazneen.", '  HaBeEb  ');
 
@@ -663,5 +666,49 @@ describe('Her Little Space — full requirement scenarios', () => {
     await waitFor(() => {
       expect(screen.getByTestId('active-game-card')).toBeInTheDocument();
     });
+  });
+
+  it('Scenario 15: Attaching photos on Letters persists across refreshes, sends via sendForm, and clears after delivery', async () => {
+    const user = userEvent.setup();
+    vi.mocked(emailjs.sendForm).mockResolvedValue({ status: 200, text: 'OK' });
+
+    const firstMount = renderApp(['/letters']);
+    await loginAs(user, "I'm Nazneen.", 'habeeb');
+
+    const fileInput = document.getElementById(
+      'letter-photo-upload',
+    ) as HTMLInputElement;
+    const photoFile = new File(['hello-image'], 'memory.png', {
+      type: 'image/png',
+    });
+
+    await user.upload(fileInput, photoFile);
+
+    await waitFor(() => {
+      expect(screen.getByText('memory.png')).toBeInTheDocument();
+    });
+
+    // Simulate page refresh and verify photo preview survives in sessionStorage
+    firstMount.unmount();
+    renderApp(['/letters']);
+
+    expect(screen.getByText('memory.png')).toBeInTheDocument();
+    expect(
+      window.sessionStorage.getItem('hls:nazneen:letterPhotos'),
+    ).toContain('memory.png');
+
+    await user.click(screen.getByRole('button', { name: /send email/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /delivered to Habeeb/i,
+      );
+    });
+
+    expect(emailjs.sendForm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('memory.png')).not.toBeInTheDocument();
+    expect(
+      window.sessionStorage.getItem('hls:nazneen:letterPhotos'),
+    ).toBeNull();
   });
 });

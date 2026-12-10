@@ -7,6 +7,7 @@ import { selectNextUnseenItem } from '../utils/nonRepeating';
 vi.mock('@emailjs/browser', () => ({
   default: {
     send: vi.fn(),
+    sendForm: vi.fn(),
   },
 }));
 
@@ -21,6 +22,7 @@ describe('emailService', () => {
 
   beforeEach(() => {
     vi.mocked(emailjs.send).mockReset();
+    vi.mocked(emailjs.sendForm).mockReset();
   });
 
   it("sends Nazneen's letter to Habeeb's env email without returning email addresses", async () => {
@@ -146,6 +148,40 @@ describe('emailService', () => {
       expect(result.error).not.toContain('habeebpalanthodiyil0@gmail.com');
       expect(result.error).not.toContain('fathimanazneenfazal@gmail.com');
     }
+  });
+
+  it('uses emailjs.sendForm with my_file attachment inputs when photos are attached', async () => {
+    vi.mocked(emailjs.sendForm).mockResolvedValue({ status: 200, text: 'OK' });
+
+    const result = await sendPrivateLetterEmail(
+      {
+        sender: 'nazneen',
+        subject: 'Sunset',
+        message: 'Look at this sky',
+        photos: [
+          {
+            id: 'p-1',
+            name: 'sunset.png',
+            type: 'image/png',
+            size: 120,
+            dataUrl: 'data:image/png;base64,aGVsbG8=',
+          },
+        ],
+      },
+      testConfig,
+    );
+
+    expect(result).toEqual({ ok: true, recipientName: 'Habeeb' });
+    expect(emailjs.send).not.toHaveBeenCalled();
+    expect(emailjs.sendForm).toHaveBeenCalledTimes(1);
+    const [, , passedForm] = vi.mocked(emailjs.sendForm).mock.calls[0];
+    const formEl = passedForm as HTMLFormElement;
+    expect(
+      formEl.querySelector<HTMLInputElement>('input[name="to_email"]')?.value,
+    ).toBe('habeebpalanthodiyil0@gmail.com');
+    expect(
+      formEl.querySelector<HTMLInputElement>('input[name="my_file"]'),
+    ).not.toBeNull();
   });
 
   it('rejects gracefully when EmailJS keys are missing without leaking credentials or emails', async () => {

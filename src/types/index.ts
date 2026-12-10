@@ -109,10 +109,19 @@ export interface BreatheActivitiesState {
   promptAnswer: string;
 }
 
+export interface LetterPhotoAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+}
+
 export interface LetterDraft {
   sourceHeading: string;
   subject: string;
   message: string;
+  photos: LetterPhotoAttachment[];
 }
 
 export type GameCategory =

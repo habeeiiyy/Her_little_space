@@ -5,14 +5,20 @@ import {
   resolveRecipientEmail,
   type EmailServiceConfig,
 } from '../config/env';
-import type { LetterSendResult, UserId } from '../types';
+import type {
+  LetterPhotoAttachment,
+  LetterSendResult,
+  UserId,
+} from '../types';
 import { USER_PROFILES } from '../utils/auth';
+import { dataUrlToFile } from '../utils/imageAttachment';
 
 export interface SendLetterPayload {
   sender: UserId;
   sourceHeading?: string;
   subject: string;
   message: string;
+  photos?: LetterPhotoAttachment[];
 }
 
 interface EmailJsErrorLike {
@@ -25,7 +31,10 @@ function sanitizeErrorSnippet(raw: string): string {
   return raw.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]').trim();
 }
 
-function buildDiagnosticEmailError(err: unknown): string {
+function buildDiagnosticEmailError(
+  err: unknown,
+  hasAttachments = false,
+): string {
   const fallback =
     'Your letter could not be sent right now, so your draft is still safely kept here.';
 
@@ -39,6 +48,17 @@ function buildDiagnosticEmailError(err: unknown): string {
     typeof text === 'string' && text.trim()
       ? ` (${sanitizeErrorSnippet(text)})`
       : '';
+
+  if (
+    hasAttachments &&
+    (status === 413 ||
+      lowerText.includes('attachment') ||
+      lowerText.includes('size') ||
+      lowerText.includes('plan') ||
+      lowerText.includes('upgrade'))
+  ) {
+    return `Photo attachment could not be delivered by the mail service${safeSnippet}. File attachments require a Personal or higher EmailJS plan (500 KB max) with Form File Attachment "my_file" configured in your template—or remove the photo to send text only.`;
+  }
 
   if (status === 404 || (status === 400 && lowerText.includes('template'))) {
     if (lowerText.includes('service')) {
@@ -65,8 +85,37 @@ function buildDiagnosticEmailError(err: unknown): string {
   return fallback;
 }
 
+function buildAttachmentForm(
+  params: Record<string, string>,
+  photos: LetterPhotoAttachment[],
+): HTMLFormElement {
+  const form = document.createElement('form');
+
+  for (const [key, value] of Object.entries(params)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = value;
+    form.appendChild(input);
+  }
+
+  photos.slice(0, 3).forEach((photo, index) => {
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.name = index === 0 ? 'my_file' : `my_file_${index + 1}`;
+    if (typeof DataTransfer !== 'undefined') {
+      const dt = new DataTransfer();
+      dt.items.add(dataUrlToFile(photo));
+      fileInput.files = dt.files;
+    }
+    form.appendChild(fileInput);
+  });
+
+  return form;
+}
+
 /**
- * Sends a private letter via EmailJS.
+ * Sends a private letter (and optional photo attachments) via EmailJS.
  *
  * Security & privacy guarantees:
  * - Reads recipient addresses and EmailJS keys strictly from environment variables.
@@ -77,16 +126,17 @@ export async function sendPrivateLetterEmail(
   payload: SendLetterPayload,
   config: EmailServiceConfig = getEmailServiceConfig(),
 ): Promise<LetterSendResult> {
+  const photos = payload.photos ?? [];
   const trimmedMessage = payload.message.trim();
   const trimmedHeading = payload.sourceHeading?.trim() ?? '';
   const recipientProfile =
     USER_PROFILES[USER_PROFILES[payload.sender].partnerId];
   const senderProfile = USER_PROFILES[payload.sender];
 
-  if (!trimmedMessage) {
+  if (!trimmedMessage && photos.length === 0) {
     return {
       ok: false,
-      error: 'Write a few words before sending your letter.',
+      error: 'Write a few words or attach a photo before sending your letter.',
     };
   }
 
@@ -119,33 +169,48 @@ export async function sendPrivateLetterEmail(
 
   const defaultSubject = trimmedHeading
     ? `${trimmedHeading} — from ${senderProfile.displayName}`
-    : `A quiet note from ${senderProfile.displayName}`;
+    : photos.length > 0 && !trimmedMessage
+      ? `A photo from ${senderProfile.displayName}`
+      : `A quiet note from ${senderProfile.displayName}`;
   const subjectLine = payload.subject.trim() || defaultSubject;
 
+  const effectiveMessage =
+    trimmedMessage || 'Shared a photo with you.';
   const formattedMessage = trimmedHeading
-    ? `[ ${trimmedHeading} ]\n\n${trimmedMessage}`
-    : trimmedMessage;
+    ? `[ ${trimmedHeading} ]\n\n${effectiveMessage}`
+    : effectiveMessage;
+
+  const templateParams: Record<string, string> = {
+    to_email: recipientEmail,
+    to_name: recipientProfile.displayName,
+    from_name: senderProfile.displayName,
+    name: senderProfile.displayName,
+    source_heading: trimmedHeading,
+    subject: subjectLine,
+    title: subjectLine,
+    message: formattedMessage,
+    sent_at: new Date().toLocaleString(),
+  };
+  if (senderEmail) {
+    templateParams.reply_to = senderEmail;
+  }
 
   try {
-    await emailjs.send(
-      config.serviceId,
-      config.templateId,
-      {
-        to_email: recipientEmail,
-        reply_to: senderEmail || undefined,
-        to_name: recipientProfile.displayName,
-        from_name: senderProfile.displayName,
-        name: senderProfile.displayName,
-        source_heading: trimmedHeading,
-        subject: subjectLine,
-        title: subjectLine,
-        message: formattedMessage,
-        sent_at: new Date().toLocaleString(),
-      },
-      {
+    if (photos.length > 0 && typeof document !== 'undefined') {
+      const form = buildAttachmentForm(templateParams, photos);
+      await emailjs.sendForm(config.serviceId, config.templateId, form, {
         publicKey: config.publicKey,
-      },
-    );
+      });
+    } else {
+      await emailjs.send(
+        config.serviceId,
+        config.templateId,
+        templateParams,
+        {
+          publicKey: config.publicKey,
+        },
+      );
+    }
 
     return {
       ok: true,
@@ -154,7 +219,7 @@ export async function sendPrivateLetterEmail(
   } catch (err) {
     return {
       ok: false,
-      error: buildDiagnosticEmailError(err),
+      error: buildDiagnosticEmailError(err, photos.length > 0),
     };
   }
 }

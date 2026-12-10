@@ -11,6 +11,7 @@ export type UserDataKey =
   | 'letterSourceHeading'
   | 'letterSubject'
   | 'letterBody'
+  | 'letterPhotos'
   | 'breathingState'
   | 'breatheActivities'
   | 'gamesState'

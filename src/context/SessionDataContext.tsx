@@ -27,6 +27,7 @@ import type {
   GameCategory,
   GamesSessionState,
   GroundingStepState,
+  LetterPhotoAttachment,
   MoodId,
   QuoteCustomization,
   QuoteItem,
@@ -90,6 +91,9 @@ export interface SessionDataContextValue {
   setLetterSubject: (value: string) => void;
   letterBody: string;
   setLetterBody: (value: string) => void;
+  letterPhotos: LetterPhotoAttachment[];
+  addLetterPhotos: (photos: LetterPhotoAttachment[]) => void;
+  removeLetterPhoto: (id: string) => void;
   clearLetterDraft: () => void;
   prepareLetterFromSource: (options: {
     sourceHeading: string;
@@ -167,6 +171,11 @@ export function SessionDataProvider({ children }: { children: ReactNode }) {
     useSessionStorage<string>(
       getUserStorageKey(currentUser, 'letterBody'),
       '',
+    );
+  const [letterPhotos, setLetterPhotos, clearLetterPhotos] =
+    useSessionStorage<LetterPhotoAttachment[]>(
+      getUserStorageKey(currentUser, 'letterPhotos'),
+      [],
     );
   const [breathingState, setBreathingState] =
     useSessionStorage<BreathingSessionState>(
@@ -460,7 +469,23 @@ export function SessionDataProvider({ children }: { children: ReactNode }) {
     clearLetterSourceHeading();
     clearLetterSubject();
     clearLetterBody();
-  }, [clearLetterBody, clearLetterSourceHeading, clearLetterSubject]);
+    clearLetterPhotos();
+  }, [clearLetterBody, clearLetterPhotos, clearLetterSourceHeading, clearLetterSubject]);
+
+  const addLetterPhotos = useCallback(
+    (incoming: LetterPhotoAttachment[]) => {
+      if (incoming.length === 0) return;
+      setLetterPhotos((prev) => [...prev, ...incoming].slice(0, 3));
+    },
+    [setLetterPhotos],
+  );
+
+  const removeLetterPhoto = useCallback(
+    (id: string) => {
+      setLetterPhotos((prev) => prev.filter((photo) => photo.id !== id));
+    },
+    [setLetterPhotos],
+  );
 
   const prepareLetterFromSource = useCallback(
     ({
@@ -716,6 +741,9 @@ export function SessionDataProvider({ children }: { children: ReactNode }) {
       setLetterSubject,
       letterBody,
       setLetterBody,
+      letterPhotos,
+      addLetterPhotos,
+      removeLetterPhoto,
       clearLetterDraft,
       prepareLetterFromSource,
       breathingState,
@@ -772,6 +800,9 @@ export function SessionDataProvider({ children }: { children: ReactNode }) {
       setLetterSubject,
       letterBody,
       setLetterBody,
+      letterPhotos,
+      addLetterPhotos,
+      removeLetterPhoto,
       clearLetterDraft,
       prepareLetterFromSource,
       breathingState,

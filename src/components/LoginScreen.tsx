@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../context/AuthContext';
 import type { UserId } from '../types';
 import { USER_PROFILES } from '../utils/auth';
-import { SecurityNotice } from './SecurityNotice';
 
 export function LoginScreen() {
   const { login } = useAuth();
@@ -106,8 +105,6 @@ export function LoginScreen() {
             </div>
           </form>
         )}
-
-        <SecurityNotice />
       </main>
     </div>
   );
